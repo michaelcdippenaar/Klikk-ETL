@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Investec Console</title>
+    <style>
+      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 24px; background: #f5f5f5; }
+      .container { max-width: 1400px; margin: 0 auto; }
+      .card { background: white; border: 1px solid #ddd; border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+      h2 { margin: 0 0 10px 0; }
+      .muted { color: #666; font-size: 14px; margin-bottom: 16px; }
+      
+      /* Tabs */
+      .tabs { display: flex; gap: 8px; border-bottom: 2px solid #eee; margin-bottom: 20px; }
+      .tab { padding: 12px 20px; cursor: pointer; border: none; background: none; font-size: 15px; color: #666; border-bottom: 2px solid transparent; margin-bottom: -2px; }
+      .tab:hover { color: #111; }
+      .tab.active { color: #111; border-bottom-color: #111; font-weight: 600; }
+      
+      /* Upload forms */
+      .upload-section { margin-bottom: 24px; }
+      .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+      input[type="file"] { width: 340px; padding: 6px; border: 1px solid #ddd; border-radius: 6px; }
+      button { padding: 8px 16px; border-radius: 8px; border: 1px solid #111; background: #111; color: #fff; cursor: pointer; font-size: 14px; }
+      button:hover { background: #333; }
+      button:disabled { opacity: .6; cursor: not-allowed; }
+      button.secondary { background: #fff; color: #111; border-color: #ddd; }
+      button.secondary:hover { background: #f5f5f5; }
+      button.success { background: #22c55e; border-color: #22c55e; }
+      button.success:hover { background: #16a34a; }
+      button.danger { background: #ef4444; border-color: #ef4444; }
+      
+      /* Table */
+      table { width: 100%; border-collapse: collapse; }
+      th, td { border-bottom: 1px solid #eee; padding: 10px 12px; text-align: left; font-size: 14px; }
+      th { font-weight: 600; background: #fafafa; }
+      .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; }
+      .badge.pending { background: #fff7e6; color: #d46b08; }
+      .badge.processed { background: #e9f9ef; color: #16a34a; }
+      .badge.failed { background: #ffecec; color: #dc2626; }
+      .muted { color: #666; }
+      code { background: #f3f3f3; padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+      .actions { display: flex; gap: 8px; }
+      .error-text { color: #dc2626; font-size: 12px; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="card">
+        <h2>Investec Upload Console</h2>
+        <div class="muted">
+          Upload files here. Each upload is tracked as a row so it can't be missed. Process files using the buttons in the table.
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs">
+          <button class="tab {% if not current_filter %}active{% endif %}" onclick="window.location.href='{% url 'investec-console' %}'">
+            All Files
+          </button>
+          {% for ft, label in file_types %}
+            <button class="tab {% if current_filter == ft %}active{% endif %}" onclick="window.location.href='{% url 'investec-console' %}?type={{ ft }}'">
+              {{ label }}
+            </button>
+          {% endfor %}
+        </div>
+
+        <!-- Upload Forms -->
+        <div class="upload-section">
+          <h3 style="margin-top: 0;">Upload New Files</h3>
+          {% for ft, label in file_types %}
+            <form class="row" method="post" enctype="multipart/form-data" action="{% url 'investec-console-upload' ft %}" style="margin-bottom: 10px;">
+              {% csrf_token %}
+              <div style="min-width: 210px;"><strong>{{ label }}</strong></div>
+              <input type="file" name="file" required accept=".csv,.xlsx,.xls" />
+              <button type="submit">Upload</button>
+            </form>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Files Table -->
+      <div class="card">
+        <h3 style="margin-top: 0;">Uploaded Files</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Created</th>
+              <th>Type</th>
+              <th>Filename</th>
+              <th>Status</th>
+              <th>Rows</th>
+              <th>Error</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in uploads %}
+              <tr data-upload-id="{{ u.id }}">
+                <td class="muted">{{ u.created_at|date:"Y-m-d H:i" }}</td>
+                <td><code>{{ u.file_type }}</code></td>
+                <td>{{ u.original_name }}</td>
+                <td>
+                  <span class="badge {{ u.status }}">{{ u.status }}</span>
+                </td>
+                <td class="muted">
+                  {% if u.rows_read or u.rows_inserted or u.rows_skipped %}
+                    {{ u.rows_read }} / {{ u.rows_inserted }} / {{ u.rows_skipped }}
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+                <td>
+                  {% if u.error %}
+                    <span class="error-text" title="{{ u.error }}">{{ u.error }}</span>
+                  {% else %}
+                    <span class="muted">-</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <div class="actions">
+                    {% if u.status == 'pending' %}
+                      <button class="success" onclick="processFile('{{ u.id }}', this)">Process</button>
+                    {% elif u.status == 'failed' %}
+                      <button class="secondary" onclick="processFile('{{ u.id }}', this)">Retry</button>
+                    {% else %}
+                      <span class="muted">-</span>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="7" class="muted" style="text-align: center; padding: 40px;">No uploads yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <div class="muted" style="margin-top: 12px;">
+          Rows shown as <code>read / inserted / skipped</code>.
+        </div>
+      </div>
+    </div>
+
+    <script>
+      function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+          const cookies = document.cookie.split(';');
+          for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+              cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+              break;
+            }
+          }
+        }
+        return cookieValue;
+      }
+      
+      async function processFile(uploadId, button) {
+        const originalText = button.textContent;
+        button.disabled = true;
+        button.textContent = 'Processing...';
+        
+        try {
+          const csrftoken = getCookie('csrftoken');
+          const response = await fetch(`/investec/console/process/${uploadId}/`, {
+            method: 'POST',
+            headers: {
+              'X-CSRFToken': csrftoken,
+              'Content-Type': 'application/json',
+            },
+          });
+          
+          const data = await response.json();
+          
+          if (data.success) {
+            button.textContent = 'Processed';
+            button.classList.remove('success', 'secondary');
+            button.classList.add('secondary');
+            button.disabled = true;
+            // Reload page after 1 second to show updated status
+            setTimeout(() => window.location.reload(), 1000);
+          } else {
+            alert('Error: ' + (data.error || 'Processing failed'));
+            button.disabled = false;
+            button.textContent = originalText;
+          }
+        } catch (error) {
+          alert('Error: ' + error.message);
+          button.disabled = false;
+          button.textContent = originalText;
+        }
+      }
+    </script>
+  </body>
+</html>

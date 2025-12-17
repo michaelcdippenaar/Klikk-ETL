@@ -1,0 +1,142 @@
+{
+	"info": {
+		"_postman_id": "investec-etl-api-collection",
+		"name": "Investec ETL API",
+		"description": "API endpoints for uploading Investec financial data files (Holdings, Monthly Share Values, Transaction History)",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Health Check",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/api/v1/investec/health/",
+					"host": [
+						"{{base_url}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"investec",
+						"health",
+						""
+					]
+				},
+				"description": "Check if the API is running and healthy"
+			},
+			"response": []
+		},
+		{
+			"name": "Upload Holdings CSV",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "formdata",
+					"formdata": [
+						{
+							"key": "file",
+							"type": "file",
+							"src": [],
+							"description": "Investec Holdings CSV file (e.g., Holdings-20251217...csv)"
+						}
+					]
+				},
+				"url": {
+					"raw": "{{base_url}}/api/v1/investec/uploads/holdings/",
+					"host": [
+						"{{base_url}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"investec",
+						"uploads",
+						"holdings",
+						""
+					]
+				},
+				"description": "Upload Investec Holdings CSV file. The file should contain holdings snapshot data with columns: Name, Code, Description, Quantity, Base Currency, Base Value, etc.\n\nExample filename: `Holdings-202512171812775_KLIKK PTY LTD_JSE.csv`"
+			},
+			"response": []
+		},
+		{
+			"name": "Upload Monthly Share Values CSV",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "formdata",
+					"formdata": [
+						{
+							"key": "file",
+							"type": "file",
+							"src": [],
+							"description": "Monthly Share Values CSV file with columns: Year, Month, ShareName, Currency, TotalQuantity, TotalValue, ShareCode"
+						}
+					]
+				},
+				"url": {
+					"raw": "{{base_url}}/api/v1/investec/uploads/monthly-share-values/",
+					"host": [
+						"{{base_url}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"investec",
+						"uploads",
+						"monthly-share-values",
+						""
+					]
+				},
+				"description": "Upload Monthly Share Values CSV file. Expected format:\n- Year, Month, ShareName, Currency, TotalQuantity, TotalValue, ShareCode\n\nExample: `Monthly_Share_Values_Final_FIXED_v2.csv`"
+			},
+			"response": []
+		},
+		{
+			"name": "Upload Transaction History CSV",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "formdata",
+					"formdata": [
+						{
+							"key": "file",
+							"type": "file",
+							"src": [],
+							"description": "Transaction History CSV file with columns: Date, Account Number, Description, Share code, Quantity, Value"
+						}
+					]
+				},
+				"url": {
+					"raw": "{{base_url}}/api/v1/investec/uploads/transaction-history/",
+					"host": [
+						"{{base_url}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"investec",
+						"uploads",
+						"transaction-history",
+						""
+					]
+				},
+				"description": "Upload Transaction History CSV file. Expected format:\n- Date (M/D/YYYY format, e.g., 12/8/2025)\n- Account Number\n- Description (Action is derived from this field)\n- Share code\n- Quantity\n- Value\n\nExample: `TransactionHistory-Financial Transactions-20221101-20251214.csv`\n\nNote: The parser automatically derives the Action from the Description field (DIV., SPEC.DIV., FOREIGN DIV, etc.)"
+			},
+			"response": []
+		}
+	],
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://127.0.0.1:8000",
+			"type": "string"
+		}
+	]
+}
+
